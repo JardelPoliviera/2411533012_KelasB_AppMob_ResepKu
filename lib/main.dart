@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:resepku/pages/home_page.dart';
 import 'package:resepku/providers/favorite_provider.dart';
-import 'package:resepku/providers/theme_provider.dart'; // Tambahan Latihan 1
+import 'package:resepku/providers/theme_provider.dart';
+import 'package:resepku/services/recipe_service.dart';
 import 'package:resepku/widgets/identity_footer.dart';
 
 void main() {
@@ -10,7 +11,11 @@ void main() {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (context) => FavoriteProvider()),
-        ChangeNotifierProvider(create: (context) => ThemeProvider()), // Tambahan Latihan 1
+        ChangeNotifierProvider(create: (context) => ThemeProvider()),
+        Provider(
+          create: (context) => RecipeService(),
+          dispose: (context, service) => service.close(),
+        ),
       ],
       child: const ResepKuApp(),
     ),
@@ -22,20 +27,22 @@ class ResepKuApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Membaca state tema dari ThemeProvider
     final themeMode = context.watch<ThemeProvider>().themeMode;
 
     return MaterialApp(
       title: 'ResepKu',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.deepOrange, fontFamily: 'Poppins',),
+      theme: ThemeData(
+        colorSchemeSeed: Colors.deepOrange,
+        fontFamily: 'Poppins',
+      ),
       darkTheme: ThemeData(
         colorSchemeSeed: Colors.deepOrange,
         brightness: Brightness.dark,
         fontFamily: 'Poppins',
       ),
-      themeMode: themeMode, // Tambahan Latihan 1
-      builder: (context, child) => IdentityFooter(child: child!), // tetap dipertahankan
+      themeMode: themeMode,
+      builder: (context, child) => IdentityFooter(child: child!),
       home: const HomePage(),
     );
   }

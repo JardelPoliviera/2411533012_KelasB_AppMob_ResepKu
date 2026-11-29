@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:resepku/models/recipe.dart';
 import 'package:resepku/providers/favorite_provider.dart';
+import 'package:resepku/services/recipe_service.dart';
 
 class DetailPage extends StatefulWidget {
   const DetailPage({super.key, required this.recipe});
@@ -31,6 +32,87 @@ class DetailPageState extends State<DetailPage> {
     }
   }
 
+  Future<void> _showEditDialog() async {
+    final controller = TextEditingController(text: widget.recipe.name);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ubah Nama Resep'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(labelText: 'Nama resep baru'),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (newName == null || newName.isEmpty || !mounted) return;
+
+    final service = context.read<RecipeService>();
+    try {
+      final updated = await service.updateRecipe(widget.recipe.id, newName);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Nama diubah menjadi "${updated.name}"')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengubah: $e')),
+      );
+    }
+  }
+
+  Future<void> _confirmDelete() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus Resep'),
+        content: Text('Yakin ingin menghapus "${widget.recipe.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    final service = context.read<RecipeService>();
+    try {
+      final isDeleted = await service.deleteRecipe(widget.recipe.id);
+      if (!mounted) return;
+      if (isDeleted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('"${widget.recipe.name}" berhasil dihapus')),
+        );
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
@@ -52,6 +134,16 @@ class DetailPageState extends State<DetailPage> {
                 ),
                 onPressed: () =>
                     context.read<FavoriteProvider>().toggle(recipe),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (value) {
+                  if (value == 'edit') _showEditDialog();
+                  if (value == 'delete') _confirmDelete();
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Ubah nama')),
+                  PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                ],
               ),
               const SizedBox(width: 8),
             ],
@@ -152,6 +244,22 @@ class DetailPageState extends State<DetailPage> {
                 title: Text(recipe.ingredients[index]),
               );
             },
+          ),
+          if (recipe.instructions.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                child: Text('Langkah', style: textTheme.titleLarge),
+              ),
+            ),
+          SliverList.builder(
+            itemCount: recipe.instructions.length,
+            itemBuilder: (context, index) => ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              leading: CircleAvatar(radius: 12, child: Text('${index + 1}')),
+              title: Text(recipe.instructions[index]),
+            ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
